@@ -7,12 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <!-- Navigation -->
   <nav class="main-nav">
     <div class="nav-container">
       <div class="nav-brand">
@@ -52,9 +49,7 @@
     </div>
   </nav>
 
-  <!-- App Layout -->
   <div class="app-layout">
-    <!-- Left: Checklist -->
     <aside class="panel-master">
       <div class="master-list" id="master-list">
         <div class="empty-hint">请先导入文件夹</div>
@@ -72,7 +67,6 @@
       </div>
     </aside>
 
-    <!-- Right: Detail -->
     <main class="panel-detail">
       <div id="detail-empty" class="detail-empty">
         <div class="detail-empty-icon">👈</div>
@@ -94,20 +88,20 @@
         <div class="detail-preview" id="detail-preview"></div>
 
         <div class="detail-actions">
-          <button class="btn btn-success" id="btn-detail-confirm" onclick="confirmCurrentDoc()">
+          <button class="btn btn-success" id="btn-detail-confirm">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="20 6 9 17 4 12"/>
             </svg>
             确认
           </button>
-          <button class="btn btn-outline" id="btn-detail-preview" onclick="previewCurrentFile()">
+          <button class="btn btn-outline" id="btn-detail-preview">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
               <circle cx="12" cy="12" r="3"/>
             </svg>
             预览
           </button>
-          <button class="btn btn-outline" id="btn-detail-delete" onclick="deleteCurrentFile()" style="display:none;">
+          <button class="btn btn-outline" id="btn-detail-delete" style="display:none;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -119,44 +113,13 @@
     </main>
   </div>
 
-  <!-- Bottom Config Bar -->
-  <div class="config-bar" id="config-bar" style="display: none;">
-    <div class="config-bar-inner">
-      <div class="config-bar-item">
-        <label class="config-bar-label">成交方式</label>
-        <select class="config-bar-select" id="sel-price-term" onchange="updateConfig('priceTerm', this.value)">
-          <option value="EXW">EXW</option>
-          <option value="FOB">FOB</option>
-          <option value="C&F">C&F</option>
-          <option value="CIF" selected>CIF</option>
-        </select>
-      </div>
-      <div class="config-bar-item">
-        <label class="config-bar-label">运输方式</label>
-        <select class="config-bar-select" id="sel-transport-term" onchange="updateConfig('transportTerm', this.value)">
-          <option value="监管仓库" selected>监管仓库</option>
-          <option value="其他">其他</option>
-        </select>
-      </div>
-      <div class="config-bar-item">
-        <label class="config-bar-label">拖车费</label>
-        <select class="config-bar-select" id="sel-trailer" onchange="updateConfig('trailerHas', this.value === 'true')">
-          <option value="true" selected>存在</option>
-          <option value="false">不存在</option>
-        </select>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <!-- Preview Modal -->
   <div class="modal-overlay" id="preview-modal">
     <div class="modal-content">
       <div class="modal-header">
         <span class="modal-title" id="preview-title">文件预览</span>
-        <button class="modal-close" onclick="closePreview()">&times;</button>
+        <button class="modal-close" id="modal-close-btn">&times;</button>
       </div>
       <div class="modal-body" id="preview-body"></div>
       <div class="modal-footer">
@@ -165,6 +128,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>
