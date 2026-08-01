@@ -6,10 +6,10 @@ from .rules import MATCH_RULES
 
 
 def is_uuid_or_hash(filename: str) -> bool:
-    """检查文件名是否为 UUID 或无意义哈希"""
+    """检查文件名是否为 UUID 或无意义哈希（含 hash_后缀 形式）"""
     name = re.sub(r'\.[^.]+$', '', filename)
     uuid_re = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
-    hash_re = re.compile(r'^[0-9a-f]{32,}$', re.I)
+    hash_re = re.compile(r'^[0-9a-f]{32,}([_\-]\w+)?$', re.I)
     return bool(uuid_re.match(name)) or bool(hash_re.match(name))
 
 
@@ -21,6 +21,7 @@ def normalize_filename(filename: str) -> str:
     name = re.sub(r'[A-Z]{2,}[A-Z0-9]{8,}', '', name)
     name = re.sub(r'\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}', '', name)
     name = re.sub(r'\b\d{6,}\b', '', name)
+    name = re.sub(r'(?<=\b[A-Z])\s+(?=[A-Z]\b)', '', name)
     return name.strip()
 
 
@@ -142,9 +143,17 @@ def match_filename(filename: str, config: dict) -> list[str]:
     return matched
 
 
+KNOWN_SHORT_NAMES = {
+    'pi', 'bl', 'so', 'ci', 'pl', 'awb', 'bw', 'lc',
+    '提单', '合同', '发票', '箱单', '水单', '报关',
+}
+
+
 def needs_rename(filename: str) -> bool:
     """判断文件名是否需要自动重命名（UUID、纯数字、无意义名称）"""
     name = re.sub(r'\.[^.]+$', '', filename)
+    if name.strip().lower() in KNOWN_SHORT_NAMES:
+        return False
     if is_uuid_or_hash(filename):
         return True
     if re.match(r'^\d{6,}$', name):

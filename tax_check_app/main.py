@@ -20,7 +20,7 @@ from detector.rules import DOC_AUDIT_TIPS, PRICE_TERM_MAP, PRICE_TERM_DESC
 from detector.matcher import match_filename, parse_batch_no, is_uuid_or_hash
 from detector.classifier import (
     run_detection, build_expected_docs, auto_detect_price_term,
-    auto_classify_and_rename,
+    auto_classify_and_rename, ocr_classify_unrecognized,
 )
 from detector.validator import validate_all_files
 from detector.highlighter import highlight_pdf_with_checks
@@ -124,6 +124,9 @@ async def import_folder(
 
     result = run_detection(file_records, config)
 
+    ocr_classify_unrecognized(file_records)
+    result = run_detection(file_records, config)
+
     sessions[session_id] = {
         'batchNo': batch_no,
         'folderName': display_name,
@@ -217,6 +220,7 @@ async def supplement_files(session_id: str, files: list[UploadFile] = File(...))
         })
 
     sess['fileIdCounter'] = fid
+    ocr_classify_unrecognized(sess['files'])
     result = run_detection(sess['files'], sess['config'])
     return _build_response(session_id, result)
 
@@ -311,8 +315,7 @@ async def classify_file(session_id: str, file_id: int, request: Request):
     if not f:
         raise HTTPException(404, '文件不存在')
 
-    f['matchedTypes'] = [doc_type]
-    f['status'] = 'matched'
+    f['manualTypes'] = [doc_type]
     result = run_detection(sess['files'], sess['config'])
     return _build_response(session_id, result)
 
@@ -338,6 +341,32 @@ async def delete_file(session_id: str, file_id: int):
 # ================================================================
 # API: 文件预览
 # ================================================================
+def _xls_to_html(file_path: str) -> str:
+    """将 .xls 文件转为 HTML 表格"""
+    import xlrd
+    wb = xlrd.open_workbook(file_path)
+    parts = ['<html><head><meta charset="utf-8"><style>',
+             'body{font-family:sans-serif;font-size:13px;padding:12px}',
+             'table{border-collapse:collapse;width:100%}',
+             'td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}',
+             'tr:nth-child(even){background:#f7f7f7}',
+             'h3{margin:16px 0 6px}',
+             '</style></head><body>']
+    for ws in wb.sheets():
+        parts.append(f'<h3>{ws.name}</h3><table>')
+        for rx in range(min(ws.nrows, 200)):
+            parts.append('<tr>')
+            for cx in range(ws.ncols):
+                val = ws.cell_value(rx, cx)
+                if isinstance(val, float) and val == int(val):
+                    val = int(val)
+                parts.append(f'<td>{val}</td>')
+            parts.append('</tr>')
+        parts.append('</table>')
+    parts.append('</body></html>')
+    return ''.join(parts)
+
+
 @app.get('/api/file/{session_id}/{file_id}')
 async def get_file(session_id: str, file_id: int):
     sess = sessions.get(session_id)
@@ -349,6 +378,14 @@ async def get_file(session_id: str, file_id: int):
         raise HTTPException(404, '文件不存在')
 
     ext = Path(f['currentName']).suffix.lower()
+
+    if ext == '.xls':
+        try:
+            html = _xls_to_html(f['path'])
+            return HTMLResponse(html)
+        except Exception:
+            raise HTTPException(500, '无法读取该 .xls 文件')
+
     media_types = {
         '.pdf': 'application/pdf',
         '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',

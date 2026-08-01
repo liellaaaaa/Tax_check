@@ -5,7 +5,25 @@ import re
 from pathlib import Path
 from .rules import CONTENT_TYPE_KEYWORDS, PRICE_TERM_MAP, PRICE_TERM_DESC
 from .matcher import needs_rename, match_filename
-from .content_reader import read_file_as_text
+from .content_reader import read_file_as_text, IMAGE_EXTENSIONS
+
+
+def _keyword_in_text(kw: str, text_lower: str, text_nospace: str) -> bool:
+    """检查关键词是否出现在文本中。
+    短英文关键词（≤4字符）用词边界匹配，避免 'PI' 命中 'Shipping'。
+    同时检查去空格文本，应对 OCR 丢失空格（如 'PROFORMAINVOICE'）。
+    """
+    kw_lower = kw.lower()
+    kw_nospace = re.sub(r'\s+', '', kw_lower)
+
+    if len(kw_lower) <= 4 and kw_lower.isascii() and kw_lower.isalpha():
+        if re.search(r'\b' + re.escape(kw_lower) + r'\b', text_lower):
+            return True
+        return re.search(r'\b' + re.escape(kw_nospace) + r'\b', text_nospace)
+
+    if kw_lower in text_lower:
+        return True
+    return kw_nospace in text_nospace
 
 
 def classify_by_content(text: str) -> str | None:
@@ -14,11 +32,12 @@ def classify_by_content(text: str) -> str | None:
         return None
 
     text_lower = text.lower()
+    text_nospace = re.sub(r'\s+', '', text_lower)
     results = []
 
     for doc_type, keywords in CONTENT_TYPE_KEYWORDS.items():
         for kw in keywords:
-            if kw.lower() in text_lower:
+            if _keyword_in_text(kw, text_lower, text_nospace):
                 results.append({'type': doc_type, 'keyword': kw, 'confidence': len(kw)})
                 break
 
@@ -121,7 +140,7 @@ def auto_detect_price_term(file_paths: list[str]) -> str | None:
 
 def auto_classify_and_rename(files: list[dict]) -> int:
     """
-    自动根据 PDF 内容重命名无意义文件名的文件。
+    自动根据文件内容（PDF 文字/OCR、图片 OCR）重命名无意义文件名的文件。
     files: [{'path': str, 'currentName': str}, ...]
     返回重命名数量。
     """
@@ -129,7 +148,8 @@ def auto_classify_and_rename(files: list[dict]) -> int:
     existing_names = {f['currentName'] for f in files}
 
     for f in files:
-        if not f['currentName'].lower().endswith('.pdf'):
+        ext = Path(f['currentName']).suffix.lower()
+        if ext != '.pdf' and ext not in IMAGE_EXTENSIONS:
             continue
         if not needs_rename(f['currentName']):
             continue
@@ -175,9 +195,37 @@ def build_expected_docs(config: dict) -> dict:
     return {'base': base, 'optional': optional, 'fees': fees, 'trailer': trailer, 'transport': transport}
 
 
+def ocr_classify_unrecognized(files: list[dict]) -> int:
+    """
+    对文件名匹配失败的文件，尝试 OCR 内容分类。
+    结果缓存到 f['ocrTypes']，后续 run_detection 自动使用。
+    返回新识别的文件数。
+    """
+    classified = 0
+    for f in files:
+        if f.get('status') == 'removed':
+            continue
+        if f.get('ocrTypes') is not None:
+            continue
+        ext = Path(f['currentName']).suffix.lower()
+        if ext != '.pdf' and ext not in IMAGE_EXTENSIONS:
+            f['ocrTypes'] = []
+            continue
+        try:
+            text = read_file_as_text(f['path'])
+            detected = classify_by_content(text)
+            f['ocrTypes'] = [detected] if detected else []
+            if detected:
+                classified += 1
+        except Exception:
+            f['ocrTypes'] = []
+    return classified
+
+
 def run_detection(files: list[dict], config: dict) -> dict:
     """
     执行完整检测流程。
+    优先级：文件名匹配 > 手动分类 > OCR 内容识别。
     files: [{'id': int, 'originalName': str, 'currentName': str, 'path': str, 'matchedTypes': list, 'status': str}, ...]
     返回检测结果摘要。
     """
@@ -187,6 +235,10 @@ def run_detection(files: list[dict], config: dict) -> dict:
         if f.get('status') == 'removed':
             continue
         types = match_filename(f['currentName'], config)
+        if not types:
+            types = f.get('manualTypes') or []
+        if not types:
+            types = f.get('ocrTypes') or []
         if types:
             f['matchedTypes'] = types
             f['status'] = 'matched'

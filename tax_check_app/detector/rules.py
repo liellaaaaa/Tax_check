@@ -57,12 +57,12 @@ MATCH_RULES = [
     {'type': '港杂费', 'keywords': ['港杂费', '港杂发票', '港口杂费', 'port charges'], 'aliases': ['港杂'], 'group': '货代发票', 'priceTerm': ['FOB', 'C&F', 'CIF']},
     {'type': '报关费', 'keywords': ['报关费', '报关发票', 'customs clearance fee'], 'aliases': [], 'group': '货代发票', 'priceTerm': ['FOB', 'C&F', 'CIF']},
     {'type': '保险费', 'keywords': ['保险费', '保险发票', 'insurance', 'insurance premium'], 'aliases': ['保险'], 'group': '货代发票', 'priceTerm': ['CIF']},
-    {'type': '国内运输发票', 'keywords': ['国内运输发票', '国内运输', 'domestic transport'], 'aliases': ['国内运输'], 'group': '货代发票', 'priceTerm': ['EXW', 'FOB', 'C&F', 'CIF']},
+    {'type': '国内运输发票', 'keywords': ['国内运输发票', '国内运输', 'domestic transport', '运费'], 'aliases': ['国内运输'], 'group': '货代发票', 'priceTerm': ['EXW', 'FOB', 'C&F', 'CIF']},
     # --- 拖车费 ---
     {'type': '国内运输物流单', 'keywords': ['国内运输物流', '运输物流单', '物流单'], 'aliases': ['物流单'], 'group': '拖车费', 'trailerRequired': True},
     {'type': '国内运输水单', 'keywords': ['国内运输水单'], 'aliases': ['国内水单'], 'group': '拖车费', 'trailerRequired': True},
     # --- 必传单据 ---
-    {'type': '报关底单', 'keywords': ['报关底单', '报关单', 'customs declaration'], 'aliases': [], 'group': '必传单据'},
+    {'type': '报关底单', 'keywords': ['报关底单', '报关单', '报关资料', 'customs declaration'], 'aliases': [], 'group': '必传单据'},
     {'type': '送货单', 'keywords': ['送货单', 'delivery note', 'delivery'], 'aliases': ['送货'], 'group': '必传单据'},
     {'type': '代理报关委托书', 'keywords': ['代理报关委托书', '报关委托书', 'customs power of attorney'], 'aliases': ['报关委托', '委托书'], 'group': '必传单据'},
     {'type': '委托报关协议', 'keywords': ['委托报关协议', '报关协议'], 'aliases': ['报关协议'], 'group': '必传单据'},
@@ -73,10 +73,10 @@ MATCH_RULES = [
     {'type': '出口发票', 'keywords': ['出口发票', 'export invoice'], 'aliases': ['出口'], 'group': '必传单据'},
     {'type': '出口退税联', 'keywords': ['出口退税联', '退税联', 'tax refund'], 'aliases': ['退税'], 'group': '必传单据'},
     {'type': '无纸化放行通知书', 'keywords': ['无纸化放行', '放行通知', '电子放行'], 'aliases': ['放行'], 'group': '必传单据'},
-    {'type': '入仓通知书/订舱确认书', 'keywords': ['入仓通知', '订舱确认', '入仓确认', '仓库通知', 'booking confirmation'], 'aliases': ['订舱'], 'group': '必传单据'},
+    {'type': '入仓通知书/订舱确认书', 'keywords': ['入仓通知', '订舱确认', '入仓确认', '仓库通知', 'booking confirmation', '装船纸'], 'aliases': ['订舱'], 'group': '必传单据'},
     {'type': '装箱单', 'keywords': ['装箱单', '箱单', 'packing list', 'packing'], 'aliases': ['箱单'], 'group': '必传单据'},
-    {'type': '货代费用确认件', 'keywords': ['货代费用确认', '费用确认', '费用对账', '对账单', '对帐单', 'freight confirmation'], 'aliases': ['费用确认', '对账', '对帐'], 'group': '必传单据'},
-    {'type': '货代水单', 'keywords': ['货代水单'], 'aliases': [], 'group': '必传单据'},
+    {'type': '货代费用确认件', 'keywords': ['货代费用确认', '费用确认', '费用对账', '对账单', '对帐单', 'freight confirmation', '账单'], 'aliases': ['费用确认', '对账', '对帐'], 'group': '必传单据'},
+    {'type': '货代水单', 'keywords': ['货代水单'], 'aliases': ['水单'], 'group': '必传单据'},
     {'type': '出货图片', 'keywords': ['出货图', '出货图片', '出货照片', '装货图', '装柜图', 'loading photo', '仓库图'], 'aliases': ['出货', '装货', '装柜', '入仓图', '仓图'], 'group': '必传单据'},
     {'type': '收汇水单', 'keywords': ['收汇水单', '外汇单', '收汇凭证', 'foreign exchange', 'forex'], 'aliases': ['外汇', '收汇'], 'group': '必传单据'},
     {'type': '未退税证明', 'keywords': ['未退税证明', '未退税'], 'aliases': [], 'group': '必传单据'},
@@ -112,27 +112,31 @@ EXCLUDE_EXTENSIONS = ['.xlsx']
 
 # ================================================================
 # 文档类型 → 内容识别关键词
+# 注意：classify_by_content 按关键词长度排序取最长匹配，
+#       因此越长的关键词置信度越高，越不容易被误判。
 # ================================================================
 CONTENT_TYPE_KEYWORDS = {
     '报关底单': ['海关出口货物报关单', '出口报关单', '报关单号', '预录入编号'],
+    '送货单': ['送货单', 'delivery note', '送货'],
     '提单/运单': ['Bill of Lading', 'B/L', '提单', '运单', 'Air Waybill', '船名航次', 'Vessel', 'Container'],
     'PI': ['Proforma Invoice', '形式发票', 'PI'],
-    '合同': ['合同编号', 'Contract No', 'Contract No.', '销售合同', '采购合同', '合同'],
+    '合同': ['合同编号', 'Contract No', 'Contract No.', '销售合同', '采购合同'],
     '装箱单': ['Packing List', '装箱单', '箱单'],
     '发票': ['Invoice No', '发票号码', '发票编号', 'Commercial Invoice'],
     '出口发票': ['出口发票', 'Export Invoice'],
     '代理报关委托书': ['代理报关委托书', '报关委托书', '委托报关'],
     '委托报关协议': ['委托报关协议', '报关协议'],
     '出口退税联': ['出口退税联', '退税联'],
-    '未退税证明': ['未退税证明', '未退税'],
+    '未退税证明': ['出口货物已补税/未退税证明', '未退税证明', '未退税'],
     '无纸化放行通知书': ['无纸化放行', '放行通知'],
     '入仓通知书/订舱确认书': ['入仓通知', '订舱确认', '入仓确认'],
-    '货代费用确认件': ['费用确认', '费用对账', '对账单', 'Freight Confirmation'],
+    '货代费用确认件': ['费用确认', '费用对账', 'Freight Confirmation'],
+    '货代水单': ['网上银行电子回单', '电子回单号码', '货代水单'],
     '国内运输发票': ['国内运输', '运输发票'],
     '保险费': ['保险费', 'Insurance', '保费'],
     '海运费': ['海运费', 'Ocean Freight', 'Sea Freight'],
     '报关费': ['报关费', 'Customs Clearance'],
     '港杂费': ['港杂费', 'Port Charges'],
-    '收汇水单': ['收汇', '外汇', 'Foreign Exchange'],
+    '收汇水单': ['客户收付款入账通知', '托收收汇回单', '收汇回单', '收汇水单', '外汇回单', '收汇', 'Foreign Exchange'],
     '保税核注清单': ['保税核注', '核注清单'],
 }
