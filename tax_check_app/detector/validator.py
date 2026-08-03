@@ -34,22 +34,27 @@ def check_sensitive_words(text: str, filename: str) -> list[dict]:
 
 def check_export_date(text: str, filename: str) -> list[dict]:
     """报关底单：需要显示出口日期"""
+    # 日期值：标准格式（2026-02-10 / 2026年02月10日）与独立 8 位连写（20260210）
+    # 8 位日期需前后非数字，避免误匹配纳税人识别号/预录入编号等长数字串内的片段
     date_patterns = [
         (r'\d{4}[\s年.\-/]\d{1,2}[\s月.\-/]\d{1,2}[\s日]?', '日期'),
-        (r'(?:出口日期|申报日期|放行日期|Date of [Ee]xport)[^\n]{0,30}', '日期标签'),
+        (r'(?<![\d])(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?![\d])', '8位日期'),
     ]
-    found_matches = []
+    # 日期标签：单独捕获短串，避免贪婪吞并整行文本导致 PDF 高亮精确匹配失败
+    label_pattern = r'(出口日期|申报日期|放行日期|Date of [Ee]xport)'
+    found: list[str] = []
     for pat, label in date_patterns:
-        matches = re.findall(pat, text)
-        found_matches.extend(matches)
+        found.extend(re.findall(pat, text))
+    found.extend(re.findall(label_pattern, text))
+    found = list(dict.fromkeys(m.strip() for m in found if m.strip()))
 
-    if found_matches:
+    if found:
         return [{
             'check': '出口日期检查',
             'passed': True,
-            'detail': f'已检测到日期信息：{found_matches[0].strip()}',
+            'detail': f'已检测到日期信息：{"、".join(found[:4])}',
             'severity': 'pass',
-            'matches': found_matches[:5],
+            'matches': found[:8],
         }]
     return [{
         'check': '出口日期检查',
