@@ -60,42 +60,101 @@ def check_export_date(text: str, filename: str) -> list[dict]:
     }]
 
 
-def check_tax_rate(text: str, filename: str) -> list[dict]:
-    """国内运输发票：税率为9%或1%"""
-    rate_pattern = r'(\d+\.?\d*)\s*%'
-    all_rates = re.findall(rate_pattern, text)
+# ================================================================
+# 发票类单据预期税率（按单据类型）
+# exempt=True 表示允许免税发票（0% 或"免税"字样）
+# ================================================================
+INVOICE_TAX_RULES = {
+    '海运费': {'rates': {'0%'}, 'exempt': True, 'desc': '免税（0%）'},
+    '空运费': {'rates': {'0%'}, 'exempt': True, 'desc': '免税（0%）'},
+    '陆运费': {'rates': {'0%'}, 'exempt': True, 'desc': '免税（0%）'},
+    '港杂费': {'rates': {'6%', '3%', '1%'}, 'desc': '6%、3%或1%'},
+    '报关费': {'rates': {'6%', '3%', '1%'}, 'desc': '6%、3%或1%'},
+    '保险费': {'rates': {'6%', '3%', '1%'}, 'exempt': True, 'desc': '免税或6%、3%、1%'},
+    '国内运输发票': {'rates': {'9%', '1%'}, 'desc': '9%或1%'},
+}
 
-    if not all_rates:
+_EXEMPT_WORDS = ('免税', '免征')
+
+
+def _normalize_rate(r: str) -> str:
+    """'9.0%' → '9%'，'0.00%' → '0%'，保留其他小数"""
+    r = r.replace(' ', '')
+    num = r.rstrip('%')
+    if '.' in num:
+        int_part, dec_part = num.split('.', 1)
+        if all(c == '0' for c in dec_part):
+            num = int_part
+    return num + '%'
+
+
+def check_invoice_tax_rate(text: str, filename: str, doc_type: str) -> list[dict]:
+    """货代发票类单据：识别"税率/征税率"标签及其值并核对预期税率，用于高亮标注"""
+    rule = INVOICE_TAX_RULES.get(doc_type)
+    if not rule:
+        return []
+
+    labels = re.findall(r'(税率|征税率)', text)
+    rates = re.findall(r'(\d+(?:\.\d+)?\s*%)', text)
+    exempt_found = any(kw in text for kw in _EXEMPT_WORDS)
+
+    if not labels and not rates and not exempt_found:
         return [{
             'check': '税率检查',
             'passed': False,
-            'detail': '未检测到税率信息，请人工确认',
+            'detail': '未检测到税率/征税率信息，请人工确认',
             'severity': 'warning',
             'matches': [],
         }]
 
-    valid_rates = {'9', '1', '9.0', '1.0'}
-    found_valid = [r for r in all_rates if r in valid_rates]
-    found_invalid = [r for r in all_rates if r not in valid_rates]
+    def make(passed: bool, detail: str, severity: str, extra: list[str]) -> dict:
+        return {
+            'check': '税率检查',
+            'passed': passed,
+            'detail': detail,
+            'severity': severity,
+            'matches': list(dict.fromkeys(labels + rates + extra)),
+        }
 
     results = []
+    found_valid, found_invalid = [], []
+    for r in rates:
+        if _normalize_rate(r) in rule['rates']:
+            found_valid.append(r)
+        elif rule.get('exempt') and _normalize_rate(r) in {'0%'}:
+            found_valid.append(r)
+        else:
+            found_invalid.append(r)
+
+    if exempt_found:
+        results.append(make(True, f'检测到免税发票，预期为{rule["desc"]}', 'pass', list(_EXEMPT_WORDS)))
     if found_valid:
-        match_strs = [f'{r}%' for r in found_valid]
-        results.append({
-            'check': '税率检查',
-            'passed': True,
-            'detail': f'检测到合规税率：{"、".join(match_strs)}',
-            'severity': 'pass',
-            'matches': match_strs,
-        })
+        results.append(make(True, f'检测到合规税率：{"、".join(found_valid)}，预期为{rule["desc"]}', 'pass', []))
     if found_invalid:
-        match_strs = [f'{r}%' for r in found_invalid]
+        results.append(make(False, f'检测到非预期税率：{"、".join(found_invalid)}，预期为{rule["desc"]}', 'warning', []))
+    if not results:
+        results.append(make(False, '未检测到预期税率，请人工确认', 'warning', []))
+    return results
+
+
+def check_entrust_agreement(text: str, filename: str) -> list[dict]:
+    """委托报关协议：核对委托/被委托方关键字段与双方盖章，并高亮对应文字"""
+    field_keywords = [
+        ('货物名称', ['货物名称', '商品名称', '主要货物']),
+        ('HS编码', ['HS编码', 'HS 编码', '商品编码', 'HS Code', 'HS code']),
+        ('被委托方', ['被委托方', '报关行']),
+        ('报关单编号', ['报关单编号', '报关单号', '报关单号码']),
+        ('双方盖章', ['双方盖章', '盖章', '签章', '印章', '公章', 'stamp', 'seal']),
+    ]
+    results = []
+    for label, kws in field_keywords:
+        found = [kw for kw in kws if kw in text]
         results.append({
-            'check': '税率检查',
-            'passed': False,
-            'detail': f'检测到非标准税率：{"、".join(match_strs)}，预期为9%或1%',
-            'severity': 'warning',
-            'matches': match_strs,
+            'check': f'{label}检查',
+            'passed': bool(found),
+            'detail': f'检测到：{"、".join(found)}' if found else f'未检测到{label}相关字段，请人工核对',
+            'severity': 'pass' if found else 'warning',
+            'matches': found,
         })
     return results
 
@@ -188,12 +247,19 @@ def check_stamp_or_signature(text: str, filename: str) -> list[dict]:
 VALIDATION_RULES = {
     '送货单': [check_sensitive_words],
     '报关底单': [check_export_date],
-    '国内运输发票': [check_tax_rate],
+    '国内运输发票': [check_invoice_tax_rate],
+    '海运费': [check_invoice_tax_rate],
+    '空运费': [check_invoice_tax_rate],
+    '陆运费': [check_invoice_tax_rate],
+    '港杂费': [check_invoice_tax_rate],
+    '报关费': [check_invoice_tax_rate],
+    '保险费': [check_invoice_tax_rate],
     '合同': [check_trade_term, check_stamp_or_signature],
     '发票': [check_trade_term],
     'PI': [check_stamp_or_signature],
     '提单/运单': [check_stamp_or_signature],
     '代理报关委托书': [check_stamp_or_signature],
+    '委托报关协议': [check_entrust_agreement],
 }
 
 
@@ -217,6 +283,8 @@ def validate_file(doc_type: str, file_path: str, config: dict) -> list[dict]:
     for rule_fn in rules:
         if rule_fn == check_trade_term:
             result = rule_fn(text, file_path, expected_term=config.get('priceTerm'))
+        elif rule_fn == check_invoice_tax_rate:
+            result = rule_fn(text, file_path, doc_type)
         else:
             result = rule_fn(text, file_path)
         results.extend(result)

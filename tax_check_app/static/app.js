@@ -650,12 +650,29 @@ function renderDetail() {
   const auditEl = document.getElementById('detail-audit');
   let auditHtml = '';
 
-  if (tipInfo && tipInfo.tips && tipInfo.tips.length > 0) {
-    const cls = tipInfo.severity === 'critical' ? 'tip-critical' : tipInfo.severity === 'warning' ? 'tip-warning' : 'tip-info';
-    const icon = tipInfo.severity === 'critical' ? '⚠️' : tipInfo.severity === 'warning' ? '⚡' : '💡';
+  // 货代发票类单据：先展示货代发票总览要点（含成交方式矩阵表），再展示该单据自身要点
+  const feeTypes = ['海运费', '空运费', '陆运费', '港杂费', '报关费', '保险费', '国内运输发票'];
+  const tipCards = [];
+  if (feeTypes.includes(docType) && state.auditTips['货代发票']) {
+    tipCards.push({ tip: state.auditTips['货代发票'], title: '货代发票 审核要点' });
+  }
+  if (tipInfo && (tipInfo.tips?.length > 0 || tipInfo.table)) {
+    tipCards.push({ tip: tipInfo, title: `${docType} 审核要点` });
+  }
+
+  for (const { tip, title } of tipCards) {
+    const cls = tip.severity === 'critical' ? 'tip-critical' : tip.severity === 'warning' ? 'tip-warning' : 'tip-info';
+    const icon = tip.severity === 'critical' ? '⚠️' : tip.severity === 'warning' ? '⚡' : '💡';
+    let tipBody = '';
+    if (tip.tips && tip.tips.length > 0) {
+      tipBody += `<ul class="audit-tip-list">${tip.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    }
+    if (tip.table && tip.table.header && tip.table.rows) {
+      tipBody += `<table class="audit-tip-table"><thead><tr>${tip.table.header.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tip.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
     auditHtml += `<div class="audit-tip-card ${cls}">
-      <div class="audit-tip-header"><span class="audit-tip-icon">${icon}</span><span class="audit-tip-title">${docType} 审核要点</span></div>
-      <ul class="audit-tip-list">${tipInfo.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <div class="audit-tip-header"><span class="audit-tip-icon">${icon}</span><span class="audit-tip-title">${title}</span></div>
+      ${tipBody}
     </div>`;
   }
 

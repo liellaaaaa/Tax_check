@@ -49,6 +49,10 @@ def classify_by_content(text: str) -> str | None:
     if len(results) == 1:
         return results[0]['type']
 
+    # 置信度相同时按类型优先级裁决，避免"未退税证明"误判为"出口退税联"
+    TYPE_TIEBREAK = {'未退税证明': 1, '出口退税联': 2}
+    results.sort(key=lambda x: (-x['confidence'], TYPE_TIEBREAK.get(x['type'], 9)))
+
     specific = [r for r in results if r['type'] not in ('发票', '合同')]
     if specific:
         return specific[0]['type']
@@ -183,7 +187,7 @@ def build_expected_docs(config: dict) -> dict:
 
     base = [
         '报关底单', '送货单', '代理报关委托书', '委托报关协议', 'PI',
-        '合同', '提单/运单', '出口发票', '出口退税联', '无纸化放行通知书',
+        '合同', '发票', '提单/运单', '出口发票', '出口退税联', '无纸化放行通知书',
         '入仓通知书/订舱确认书', '装箱单', '货代费用确认件', '货代水单', '出货图片',
         '未退税证明',
     ]

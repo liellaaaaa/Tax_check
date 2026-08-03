@@ -475,6 +475,16 @@ body {
 }
 .audit-tip-list li { margin: 1px 0; }
 
+.audit-tip-table {
+  margin-top: 6px; width: 100%; border-collapse: collapse;
+  font-size: 11px; line-height: 1.4;
+}
+.audit-tip-table th, .audit-tip-table td {
+  border: 1px solid rgba(0, 0, 0, 0.12); padding: 3px 6px; text-align: center;
+}
+.audit-tip-table th { font-weight: 600; background: rgba(0, 0, 0, 0.05); }
+.audit-tip-table td:first-child { font-weight: 600; white-space: nowrap; }
+
 .audit-tip-empty {
   text-align: center; padding: 10px; color: var(--text-muted); font-size: 12px;
 }
