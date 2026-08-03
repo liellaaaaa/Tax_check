@@ -4,9 +4,15 @@
 """
 import os
 import logging
+import warnings
 from pathlib import Path
 
-logging.getLogger('pypdf').setLevel(logging.ERROR)
+_pypdf_logger = logging.getLogger('pypdf')
+_pypdf_logger.setLevel(logging.CRITICAL)
+_pypdf_logger.addFilter(lambda record: False)
+logging.getLogger('pypdf._cmap').setLevel(logging.CRITICAL)
+logging.getLogger('pypdf.generic').setLevel(logging.CRITICAL)
+warnings.filterwarnings('ignore', module='pypdf')
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp', '.tiff', '.tif'}
 
@@ -90,26 +96,26 @@ def read_pdf_as_text(file_path: str) -> str:
     text = ''
 
     try:
-        from pypdf import PdfReader
-        reader = PdfReader(file_path)
+        import pdfplumber
         texts = []
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                texts.append(t)
+        with pdfplumber.open(file_path) as pdf:
+            for page in pdf.pages:
+                t = page.extract_text()
+                if t:
+                    texts.append(t)
         text = '\n'.join(texts)
     except Exception:
         pass
 
     if not text:
         try:
-            import pdfplumber
+            from pypdf import PdfReader
+            reader = PdfReader(file_path)
             texts = []
-            with pdfplumber.open(file_path) as pdf:
-                for page in pdf.pages:
-                    t = page.extract_text()
-                    if t:
-                        texts.append(t)
+            for page in reader.pages:
+                t = page.extract_text()
+                if t:
+                    texts.append(t)
             text = '\n'.join(texts)
         except Exception:
             pass

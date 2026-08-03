@@ -185,7 +185,7 @@ function scrollToSelected() {
 async function confirmDocType(docType) {
   if (!state.sessionId) return;
   try {
-    const data = await apiPost(`/api/confirm/${state.sessionId}/${encodeURIComponent(docType)}`, {});
+    const data = await apiPost(`/api/confirm/${state.sessionId}`, { docType });
     applyResponse(data);
     toast(`已确认: ${docType}`);
     autoSelectNextUnconfirmed(docType);
@@ -199,7 +199,7 @@ async function confirmDocType(docType) {
 async function unconfirmDocType(docType) {
   if (!state.sessionId) return;
   try {
-    const data = await apiPost(`/api/unconfirm/${state.sessionId}/${encodeURIComponent(docType)}`, {});
+    const data = await apiPost(`/api/unconfirm/${state.sessionId}`, { docType });
     applyResponse(data);
     toast(`已取消确认: ${docType}`);
     renderAll();
@@ -338,6 +338,26 @@ function renderChecklist() {
   html += renderFreightGroup(expected.fees, matchedTypeSet);
   html += renderTrailerGroup(expected.trailer, matchedTypeSet);
   html += renderTransportGroup(expected.transport, matchedTypeSet);
+
+  const allGroupTypes = new Set([
+    ...expected.base, ...(expected.optional || []),
+    ...expected.fees, ...expected.trailer, ...expected.transport,
+  ]);
+  const otherFiles = state.files.filter(f =>
+    f.status === 'matched' && !f.matchedTypes.some(t => allGroupTypes.has(t))
+  );
+  if (otherFiles.length > 0) {
+    html += `<div class="doc-group">
+      <div class="doc-group-header" style="background:var(--bg-elevated);color:var(--text-secondary);">
+        <span>其他已识别</span>
+        <span class="doc-group-badge" style="background:var(--text-muted);">${otherFiles.length}</span>
+      </div>
+      <div class="doc-group-body">`;
+    for (const f of otherFiles) {
+      html += renderFileItem(f, f.matchedTypes[0] || null);
+    }
+    html += '</div></div>';
+  }
 
   if (unrecognizedFiles.length > 0) {
     html += `<div class="doc-group">
@@ -684,12 +704,8 @@ function renderDetail() {
 // 12. Export Button
 // ================================================================
 function updateExportButton() {
-  const allDocs = state.allDocs;
-  const matchedTypeSet = state.matchedTypeSet;
-  const confirmedCount = allDocs.filter(d => state.confirmedDocs.has(d) && matchedTypeSet.has(d)).length;
-  const missingCount = allDocs.filter(d => !matchedTypeSet.has(d) && !state.skippedDocs.has(d)).length;
-  const allResolved = missingCount === 0 || state.skippedDocs.size >= missingCount;
-  document.getElementById('btn-export-nav').disabled = !(allResolved && confirmedCount > 0 && state.files.length > 0);
+  const confirmedCount = state.confirmedDocs.size;
+  document.getElementById('btn-export-nav').disabled = !(confirmedCount > 0 && state.files.length > 0);
 }
 
 // ================================================================

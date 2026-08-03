@@ -142,7 +142,7 @@ async def import_folder(
     return _build_response(session_id, result, renamed_count, auto_detected, auto_term)
 
 
-def _build_response(session_id, result, renamed_count=0, auto_detected=False, auto_term=None):
+def _build_response(session_id, result, renamed_count=0, auto_detected=False, auto_term=None, skip_validation=False):
     sess = sessions[session_id]
     files_data = []
     for f in sess['files']:
@@ -159,10 +159,11 @@ def _build_response(session_id, result, renamed_count=0, auto_detected=False, au
     confirmed = list(sess['confirmedDocs'])
     skipped = list(sess['skippedDocs'])
 
-    validation = validate_all_files(sess['files'], sess['config'])
-    sess['validation'] = validation
+    if not skip_validation:
+        validation = validate_all_files(sess['files'], sess['config'])
+        sess['validation'] = validation
     validation_data = {}
-    for fid, checks in validation.items():
+    for fid, checks in sess.get('validation', {}).items():
         validation_data[str(fid)] = checks
 
     return {
@@ -247,24 +248,26 @@ async def update_config(session_id: str, request: Request):
 # ================================================================
 # API: 确认/取消确认
 # ================================================================
-@app.post('/api/confirm/{session_id}/{doc_type}')
-async def confirm_doc(session_id: str, doc_type: str):
+@app.post('/api/confirm/{session_id}')
+async def confirm_doc(session_id: str, body: dict):
     sess = sessions.get(session_id)
     if not sess:
         raise HTTPException(404, '会话不存在')
+    doc_type = body.get('docType', '')
     sess['confirmedDocs'].add(doc_type)
     result = run_detection(sess['files'], sess['config'])
-    return _build_response(session_id, result)
+    return _build_response(session_id, result, skip_validation=True)
 
 
-@app.post('/api/unconfirm/{session_id}/{doc_type}')
-async def unconfirm_doc(session_id: str, doc_type: str):
+@app.post('/api/unconfirm/{session_id}')
+async def unconfirm_doc(session_id: str, body: dict):
     sess = sessions.get(session_id)
     if not sess:
         raise HTTPException(404, '会话不存在')
+    doc_type = body.get('docType', '')
     sess['confirmedDocs'].discard(doc_type)
     result = run_detection(sess['files'], sess['config'])
-    return _build_response(session_id, result)
+    return _build_response(session_id, result, skip_validation=True)
 
 
 # ================================================================
@@ -344,16 +347,24 @@ async def delete_file(session_id: str, file_id: int):
 def _xls_to_html(file_path: str) -> str:
     """将 .xls 文件转为 HTML 表格"""
     import xlrd
-    wb = xlrd.open_workbook(file_path)
+    try:
+        wb = xlrd.open_workbook(file_path, encoding_override='utf-8')
+    except Exception:
+        wb = xlrd.open_workbook(file_path)
     parts = ['<html><head><meta charset="utf-8"><style>',
              'body{font-family:sans-serif;font-size:13px;padding:12px}',
              'table{border-collapse:collapse;width:100%}',
-             'td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}',
+             'td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;white-space:pre-wrap}',
              'tr:nth-child(even){background:#f7f7f7}',
              'h3{margin:16px 0 6px}',
              '</style></head><body>']
     for ws in wb.sheets():
-        parts.append(f'<h3>{ws.name}</h3><table>')
+        name = ws.name
+        try:
+            name = name.encode('latin-1').decode('gbk')
+        except (UnicodeDecodeError, UnicodeEncodeError):
+            pass
+        parts.append(f'<h3>{name}</h3><table>')
         for rx in range(min(ws.nrows, 200)):
             parts.append('<tr>')
             for cx in range(ws.ncols):
@@ -434,6 +445,7 @@ async def export_zip(session_id: str):
 
     zip_buffer = io.BytesIO()
     exported = set()
+    name_counter = {}
 
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
         for f in sess['files']:
@@ -446,7 +458,17 @@ async def export_zip(session_id: str):
             if key in exported:
                 continue
             exported.add(key)
-            zf.write(f['path'], f['currentName'])
+
+            suffix = Path(f['currentName']).suffix
+            doc_type = f['matchedTypes'][0] if f['matchedTypes'] else None
+            if doc_type:
+                base_name = doc_type
+                count = name_counter.get(base_name, 0) + 1
+                name_counter[base_name] = count
+                arc_name = f'{base_name}{suffix}' if count == 1 else f'{base_name}({count}){suffix}'
+            else:
+                arc_name = f['currentName']
+            zf.write(f['path'], arc_name)
 
     zip_buffer.seek(0)
     zip_path = os.path.join(sess['tmp_dir'], f'{sess["folderName"]}.zip')

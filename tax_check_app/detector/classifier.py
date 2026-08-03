@@ -197,13 +197,18 @@ def build_expected_docs(config: dict) -> dict:
 
 def ocr_classify_unrecognized(files: list[dict]) -> int:
     """
-    对文件名匹配失败的文件，尝试 OCR 内容分类。
+    对文件名匹配失败的文件，尝试 OCR 内容分类并重命名。
+    仅处理 status='unrecognized' 的文件，已匹配的不覆盖。
     结果缓存到 f['ocrTypes']，后续 run_detection 自动使用。
     返回新识别的文件数。
     """
     classified = 0
+    existing_names = {f['currentName'] for f in files}
+
     for f in files:
         if f.get('status') == 'removed':
+            continue
+        if f.get('status') != 'unrecognized':
             continue
         if f.get('ocrTypes') is not None:
             continue
@@ -217,6 +222,15 @@ def ocr_classify_unrecognized(files: list[dict]) -> int:
             f['ocrTypes'] = [detected] if detected else []
             if detected:
                 classified += 1
+                suffix = Path(f['currentName']).suffix
+                new_name = detected + suffix
+                final_name = new_name
+                counter = 2
+                while final_name in existing_names:
+                    final_name = f'{detected}({counter}){suffix}'
+                    counter += 1
+                f['currentName'] = final_name
+                existing_names.add(final_name)
         except Exception:
             f['ocrTypes'] = []
     return classified
