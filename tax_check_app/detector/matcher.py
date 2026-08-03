@@ -110,6 +110,17 @@ def match_filename(filename: str, config: dict) -> list[str]:
                     seg_matched = True
                     break
             if not seg_matched:
+                # 段未命中具体规则时，尝试 fallback 规则（如"发票"段）
+                # 防止"合同、装箱单、发票、代理报关委托书.pdf"丢失发票项
+                for rule in MATCH_RULES:
+                    if not rule.get('fallback'):
+                        continue
+                    if _try_match(seg, rule) or _try_match(normalized, rule):
+                        if rule['type'] not in matched:
+                            matched.append(rule['type'])
+                        seg_matched = True
+                        break
+            if not seg_matched:
                 for rule in MATCH_RULES:
                     if rule.get('fallback'):
                         continue

@@ -26,6 +26,12 @@ def _keyword_in_text(kw: str, text_lower: str, text_nospace: str) -> bool:
     return kw_nospace in text_nospace
 
 
+# 内容分类时可识别的具体费用类型（电子发票按内容分流的目标）
+FEE_SPECIFIC_TYPES = {'海运费', '空运费', '陆运费', '港杂费', '报关费', '保险费', '国内运输发票'}
+# 统称类型：内容同时命中时优先级最低
+GENERIC_TYPES = ('发票', '合同', '货代发票')
+
+
 def classify_by_content(text: str) -> str | None:
     """从文件文字内容判断文档类型"""
     if not text:
@@ -44,18 +50,23 @@ def classify_by_content(text: str) -> str | None:
     if not results:
         return None
 
-    results.sort(key=lambda x: x['confidence'], reverse=True)
-
-    if len(results) == 1:
-        return results[0]['type']
-
     # 置信度相同时按类型优先级裁决，避免"未退税证明"误判为"出口退税联"
     TYPE_TIEBREAK = {'未退税证明': 1, '出口退税联': 2}
     results.sort(key=lambda x: (-x['confidence'], TYPE_TIEBREAK.get(x['type'], 9)))
 
-    specific = [r for r in results if r['type'] not in ('发票', '合同')]
+    # 具体费用类型优先：电子发票内容含"海运费/港杂费"时，不被"货代发票"统称抢走
+    fee = next((r for r in results if r['type'] in FEE_SPECIFIC_TYPES), None)
+    if fee:
+        return fee['type']
+
+    # 排除统称类型后取置信度最高者
+    specific = [r for r in results if r['type'] not in GENERIC_TYPES]
     if specific:
         return specific[0]['type']
+
+    # 仅命中统称时：货代发票（服务费发票）> 发票/合同
+    if any(r['type'] == '货代发票' for r in results):
+        return '货代发票'
 
     return results[0]['type']
 
@@ -240,6 +251,23 @@ def ocr_classify_unrecognized(files: list[dict]) -> int:
     return classified
 
 
+def _dispatch_invoice_by_content(f: dict) -> list[str]:
+    """对仅命中 fallback '发票' 的文件按内容分流到费用类型。
+    场景：名为"发票.pdf"的电子发票，内容实为海运费/港杂费/报关费/货代服务费发票。
+    内容无法判断时保守保留 '发票'。
+    """
+    try:
+        text = read_file_as_text(f['path'])
+    except Exception:
+        text = ''
+    if not text:
+        return ['发票']
+    detected = classify_by_content(text)
+    if detected in FEE_SPECIFIC_TYPES or detected == '货代发票':
+        return [detected]
+    return ['发票']
+
+
 def run_detection(files: list[dict], config: dict) -> dict:
     """
     执行完整检测流程。
@@ -253,6 +281,9 @@ def run_detection(files: list[dict], config: dict) -> dict:
         if f.get('status') == 'removed':
             continue
         types = match_filename(f['currentName'], config)
+        if types == ['发票']:
+            # 仅文件名 fallback 命中时按内容分流（手动分类/OCR 结果不覆盖）
+            types = _dispatch_invoice_by_content(f)
         if not types:
             types = f.get('manualTypes') or []
         if not types:

@@ -72,6 +72,7 @@ INVOICE_TAX_RULES = {
     '报关费': {'rates': {'6%', '3%', '1%'}, 'desc': '6%、3%或1%'},
     '保险费': {'rates': {'6%', '3%', '1%'}, 'exempt': True, 'desc': '免税或6%、3%、1%'},
     '国内运输发票': {'rates': {'9%', '1%'}, 'desc': '9%或1%'},
+    '货代发票': {'rates': {'6%', '3%', '1%'}, 'exempt': True, 'desc': '免税或6%、3%、1%'},
 }
 
 _EXEMPT_WORDS = ('免税', '免征')
@@ -254,6 +255,7 @@ VALIDATION_RULES = {
     '港杂费': [check_invoice_tax_rate],
     '报关费': [check_invoice_tax_rate],
     '保险费': [check_invoice_tax_rate],
+    '货代发票': [check_invoice_tax_rate],
     '合同': [check_trade_term, check_stamp_or_signature],
     '发票': [check_trade_term],
     'PI': [check_stamp_or_signature],

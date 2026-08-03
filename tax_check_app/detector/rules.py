@@ -72,7 +72,7 @@ DOC_AUDIT_TIPS = {
 # ================================================================
 MATCH_RULES = [
     # --- 货代发票子项 ---
-    {'type': '海运费', 'keywords': ['海运费', '海运发票', 'ocean freight', 'sea freight'], 'aliases': ['海运'], 'group': '货代发票', 'priceTerm': ['C&F', 'CIF']},
+    {'type': '海运费', 'keywords': ['海运费', '海运发票', 'ocean freight', 'sea freight'], 'aliases': [], 'group': '货代发票', 'priceTerm': ['C&F', 'CIF']},
     {'type': '空运费', 'keywords': ['空运费', '空运发票', 'air freight'], 'aliases': ['空运'], 'group': '货代发票', 'priceTerm': ['C&F', 'CIF']},
     {'type': '陆运费', 'keywords': ['陆运费', '陆运发票', 'land freight'], 'aliases': ['陆运'], 'group': '货代发票', 'priceTerm': ['C&F', 'CIF']},
     {'type': '港杂费', 'keywords': ['港杂费', '港杂发票', '港口杂费', 'port charges'], 'aliases': ['港杂'], 'group': '货代发票', 'priceTerm': ['FOB', 'C&F', 'CIF']},
@@ -152,6 +152,7 @@ CONTENT_TYPE_KEYWORDS = {
     '无纸化放行通知书': ['无纸化放行', '放行通知'],
     '入仓通知书/订舱确认书': ['入仓通知', '订舱确认', '入仓确认', 'Booking Notice', 'Booking No', 'Shipping Order'],
     '货代费用确认件': ['费用确认', '费用对账', 'Freight Confirmation', 'Debit Note', '借记通知'],
+    '货代发票': ['经纪代理服务', '国际货物运输代理服务费', '货物运输代理服务费', '国际货物运输代理', '运输代理服务费'],
     '货代水单': ['网上银行电子回单', '电子回单号码', '货代水单'],
     '国内运输发票': ['国内运输', '运输发票'],
     '保险费': ['保险费', 'Insurance', '保费'],

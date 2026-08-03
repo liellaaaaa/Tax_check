@@ -342,6 +342,7 @@ function renderChecklist() {
   const allGroupTypes = new Set([
     ...expected.base, ...(expected.optional || []),
     ...expected.fees, ...expected.trailer, ...expected.transport,
+    '货代发票',
   ]);
   const otherFiles = state.files.filter(f =>
     f.status === 'matched' && !f.matchedTypes.some(t => allGroupTypes.has(t))
@@ -529,6 +530,12 @@ function renderFreightGroup(fees, matchedTypeSet) {
         </div>
       </div>`;
     }
+  }
+
+  // 内容识别为"货代发票"（货代服务费电子发票）的文件归入本组展示
+  const freightInvoiceFiles = allFiles.filter(f => f.matchedTypes.includes('货代发票'));
+  for (const file of freightInvoiceFiles) {
+    html += renderFileItem(file, '货代发票');
   }
 
   html += '</div></div>';
